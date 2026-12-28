@@ -1,26 +1,39 @@
-export function Header({ isPlaying, trackCount, isLoading, isOnline, onRefresh }) {
-  const statusLabel = isPlaying
-    ? 'ON AIR'
-    : isOnline
-      ? 'STANDBY'
-      : 'SIN CONEXIÓN';
+import logoImg from '../assets/image/logo.png';
 
-  const statusClass = isPlaying
+export function Header({
+  isTunedIn,
+  isLive,
+  listenersCount,
+  totalTracks,
+  activeView,
+  isAdminAuthenticated,
+  onToggleView,
+}) {
+  const statusLabel = isTunedIn
+    ? 'ON AIR · SINTONIZADO'
+    : isLive
+      ? 'SEÑAL EN VIVO'
+      : 'FUERA DE LÍNEA';
+
+  const statusClass = isTunedIn
     ? 'status-pill status-pill--live'
-    : isOnline
+    : isLive
       ? 'status-pill status-pill--ready'
       : 'status-pill status-pill--offline';
 
   return (
     <header className="radio-header">
       <div className="brand-group">
-        <div className="brand-mark" aria-hidden="true">
-          <span className="brand-mark__ring" />
-          <span className="brand-mark__core" />
+        <div className={`brand-logo-wrap ${isTunedIn ? 'brand-logo-wrap--live' : ''}`}>
+          <img
+            src={logoImg}
+            alt="Logo oficial de Schizoid Radio"
+            className="brand-logo"
+          />
         </div>
         <div>
-          <p className="brand-eyebrow">WEB RADIO STREAMING PROXY</p>
-          <h1 className="brand-title">POISON RADIO</h1>
+          <p className="brand-eyebrow">CONTINUOUS LIVE BROADCASTING</p>
+          <h1 className="brand-title">SCHIZOID RADIO</h1>
         </div>
       </div>
 
@@ -30,18 +43,26 @@ export function Header({ isPlaying, trackCount, isLoading, isOnline, onRefresh }
           {statusLabel}
         </span>
 
-        <span className="track-counter" title="Pistas disponibles en la librería">
-          {trackCount} {trackCount === 1 ? 'pista' : 'pistas'}
+        <span className="meta-pill" title="Oyentes conectados a la transmisión sincronizada">
+          {listenersCount} {listenersCount === 1 ? 'oyente' : 'oyentes'}
         </span>
+
+        {totalTracks > 0 && (
+          <span className="meta-pill meta-pill--subtle" title="Catálogo activo en rotación">
+            {totalTracks} pistas
+          </span>
+        )}
 
         <button
           type="button"
-          className="btn btn--ghost"
-          onClick={onRefresh}
-          disabled={isLoading}
-          title="Recargar lista de canciones desde Google Drive vía backend"
+          className={`btn ${activeView === 'admin' ? 'btn--primary' : 'btn--ghost'}`}
+          onClick={onToggleView}
         >
-          {isLoading ? 'Actualizando…' : 'Actualizar'}
+          {activeView === 'admin'
+            ? 'Volver a Radio'
+            : isAdminAuthenticated
+              ? 'Cabina Admin ●'
+              : 'Cabina Admin'}
         </button>
       </div>
     </header>

@@ -1,8 +1,8 @@
 {
-  "name": "poison-radio",
+  "name": "schizoid-radio",
   "private": true,
-  "version": "1.0.0",
-  "description": "Frontend React + Vite para Poison Radio consumiendo el proxy de streaming Express",
+  "version": "2.0.0",
+  "description": "Frontend React + Vite de Schizoid Radio — Emisión continua sincronizada, ecualizador digital y cabina admin",
   "type": "module",
   "scripts": {
     "dev": "vite",
