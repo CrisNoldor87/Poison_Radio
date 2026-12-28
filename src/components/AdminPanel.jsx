@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import logoImg from '../assets/image/logo.png';
+import { CometDialLoader } from './CometDialLoader.jsx';
 import {
   adminLogin,
   adminRefreshLibrary,
@@ -482,6 +483,12 @@ export function AdminPanel({
             >
               {isUploading ? 'Subiendo audio…' : 'Cargar grabación al servidor'}
             </button>
+
+            {isUploading && (
+              <div className="admin-loader-inline">
+                <CometDialLoader size={56} ticks={24} compact label="Subiendo grabación al servidor…" />
+              </div>
+            )}
           </form>
         </div>
 
@@ -604,7 +611,9 @@ export function AdminPanel({
         </div>
 
         {loadingClips ? (
-          <p className="muted-copy">Cargando banco de grabaciones…</p>
+          <div className="admin-loader-center">
+            <CometDialLoader size={74} ticks={28} label="Cargando banco de grabaciones…" />
+          </div>
         ) : filteredClips.length === 0 ? (
           <div className="state-card">
             <h3>Aún no hay grabaciones en esta categoría</h3>

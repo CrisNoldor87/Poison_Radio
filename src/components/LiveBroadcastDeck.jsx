@@ -1,6 +1,8 @@
-import logoImg from '../assets/image/logo.png';
 import { formatAudioBadge, formatBytes, formatDuration } from '../services/radioApi.js';
+import { CometDialLoader } from './CometDialLoader.jsx';
 import { DigitalEqualizer } from './DigitalEqualizer.jsx';
+import { ElectricLogoVisualizer } from './ElectricLogoVisualizer.jsx';
+import { ReflectiveGlassCard } from './ReflectiveGlassCard.jsx';
 
 export function LiveBroadcastDeck({
   broadcastState,
@@ -30,7 +32,11 @@ export function LiveBroadcastDeck({
 
   if (error) {
     return (
-      <section className="broadcast-panel">
+      <ReflectiveGlassCard
+        badge="SCHIZOID UNIT // SIGNAL LOST"
+        status="OFFLINE"
+        isActive={false}
+      >
         <div className="state-card state-card--error" role="alert">
           <h3>
             {error.code === 'DRIVE_NOT_CONFIGURED'
@@ -42,144 +48,150 @@ export function LiveBroadcastDeck({
             Reintentar sintonía
           </button>
         </div>
-      </section>
+      </ReflectiveGlassCard>
     );
   }
 
   return (
     <div className="broadcast-layout">
-      <section className="broadcast-panel" aria-label="Consola de transmisión en vivo">
-        <div className="broadcast-hero">
-          <div className={`emblem-stage ${isTunedIn ? 'emblem-stage--active' : ''}`}>
-            <div className="emblem-stage__halo" aria-hidden="true" />
-            <img
-              src={logoImg}
-              alt="Schizoid Radio On Air"
-              className="emblem-stage__logo"
+      <ReflectiveGlassCard
+        badge="SCHIZOID RADIO // MASTER RECEIVER"
+        status={isTunedIn ? (isBuffering ? 'BUFFERING' : 'ON AIR · SYNC') : 'READY · LIVE'}
+        isActive={isTunedIn}
+      >
+        {isLoading && !current ? (
+          <div className="broadcast-loader-stage">
+            <CometDialLoader
+              size={118}
+              ticks={36}
+              label="Sintonizando Schizoid Radio…"
+              sublabel="Sincronizando reloj maestro y transmisión continua"
             />
-            <span className="emblem-stage__badge">
-              {isTunedIn ? (isBuffering ? 'BUFFERING' : 'ON AIR') : 'LIVE'}
-            </span>
           </div>
+        ) : (
+          <div className="broadcast-hero">
+            <ElectricLogoVisualizer
+              analyserRef={equalizer.analyserRef}
+              isTunedIn={isTunedIn}
+              isBuffering={isBuffering}
+              isLoading={isLoading}
+            />
 
-          <div className="broadcast-info">
-            <div className="broadcast-info__topline">
-              <span className={`type-chip ${isClipOnAir ? 'type-chip--studio' : 'type-chip--music'}`}>
-                {isClipOnAir ? `CABINA · ${current.categoryLabel}` : 'AL AIRE AHORA · SEÑAL ÚNICA'}
-              </span>
-              {broadcastState?.broadcastSettings?.activeGenre &&
-                broadcastState.broadcastSettings.activeGenre !== 'ALL' && (
-                  <span className="tag tag--purple">
-                    Bloque: {broadcastState.broadcastSettings.activeGenre}
-                  </span>
-                )}
-            </div>
-
-            <h2 className="broadcast-title">
-              {isLoading && !current
-                ? 'Sincronizando señal de Schizoid Radio…'
-                : current
-                  ? current.title
-                  : 'Esperando señal de emisión'}
-            </h2>
-
-            {current ? (
-              <div className="broadcast-tags">
-                {current.genre && <span className="tag tag--purple">{current.genre}</span>}
-                <span className="tag tag--red">
-                  {formatAudioBadge(current.mimeType, current.name)}
+            <div className="broadcast-info">
+              <div className="broadcast-info__topline">
+                <span className={`type-chip ${isClipOnAir ? 'type-chip--studio' : 'type-chip--music'}`}>
+                  {isClipOnAir ? `CABINA · ${current.categoryLabel}` : 'AL AIRE AHORA · SEÑAL ÚNICA'}
                 </span>
-                <span className="tag">{formatBytes(current.size)}</span>
-                {current.folder && current.folder !== current.genre && (
-                  <span className="tag tag--truncate" title={current.folder}>
-                    {current.folder}
+                {broadcastState?.broadcastSettings?.activeGenre &&
+                  broadcastState.broadcastSettings.activeGenre !== 'ALL' && (
+                    <span className="tag tag--purple">
+                      Bloque: {broadcastState.broadcastSettings.activeGenre}
+                    </span>
+                  )}
+              </div>
+
+              <h2 className="broadcast-title">
+                {current ? current.title : 'Esperando señal de emisión'}
+              </h2>
+
+              {current ? (
+                <div className="broadcast-tags">
+                  {current.genre && <span className="tag tag--purple">{current.genre}</span>}
+                  <span className="tag tag--red">
+                    {formatAudioBadge(current.mimeType, current.name)}
                   </span>
-                )}
-              </div>
-            ) : (
-              <p className="broadcast-hint">
-                Emisión continua sincronizada en tiempo real para todos los oyentes.
-              </p>
-            )}
+                  <span className="tag">{formatBytes(current.size)}</span>
+                  {current.folder && current.folder !== current.genre && (
+                    <span className="tag tag--truncate" title={current.folder}>
+                      {current.folder}
+                    </span>
+                  )}
+                </div>
+              ) : (
+                <p className="broadcast-hint">
+                  Emisión continua sincronizada en tiempo real para todos los oyentes.
+                </p>
+              )}
 
-            {/* Barra de progreso SOLO LECTURA (el oyente no controla ni adelanta la transmisión) */}
-            <div className="live-timeline" aria-label="Progreso en vivo de la emisión">
-              <div className="live-timeline__bar">
-                <div
-                  className="live-timeline__fill"
-                  style={{ width: `${progressPct}%` }}
-                />
-                <span
-                  className="live-timeline__cursor"
-                  style={{ left: `${progressPct}%` }}
-                  aria-hidden="true"
-                />
+              {/* Barra de progreso SOLO LECTURA (el oyente no controla ni adelanta la transmisión) */}
+              <div className="live-timeline" aria-label="Progreso en vivo de la emisión">
+                <div className="live-timeline__bar">
+                  <div
+                    className="live-timeline__fill"
+                    style={{ width: `${progressPct}%` }}
+                  />
+                  <span
+                    className="live-timeline__cursor"
+                    style={{ left: `${progressPct}%` }}
+                    aria-hidden="true"
+                  />
+                </div>
+                <div className="live-timeline__meta">
+                  <span>{formatDuration(elapsedSeconds)}</span>
+                  <span className="live-timeline__sync-label">
+                    ● TRANSMISIÓN CONTINUA SINCRONIZADA
+                  </span>
+                  <span>{duration > 0 ? formatDuration(duration) : '--:--'}</span>
+                </div>
               </div>
-              <div className="live-timeline__meta">
-                <span>{formatDuration(elapsedSeconds)}</span>
-                <span className="live-timeline__sync-label">
-                  ● TRANSMISIÓN CONTINUA SINCRONIZADA
-                </span>
-                <span>{duration > 0 ? formatDuration(duration) : '--:--'}</span>
-              </div>
-            </div>
 
-            {/* Controles del receptor de radio (Sintonizar + Volumen + Resincronizar) */}
-            <div className="receiver-controls">
-              <button
-                type="button"
-                className={`btn btn--tune ${isTunedIn ? 'btn--tune-live' : ''}`}
-                onClick={onTuneToggle}
-                disabled={!current}
-              >
-                <span className="btn--tune__dot" aria-hidden="true" />
-                {isTunedIn ? 'Desconectar señal' : 'Sintonizar en vivo'}
-              </button>
-
-              <div className="volume-dock">
+              {/* Controles del receptor de radio (Sintonizar + Volumen + Resincronizar) */}
+              <div className="receiver-controls">
                 <button
                   type="button"
-                  className="btn btn--icon"
-                  onClick={onToggleMute}
-                  aria-label={isMuted ? 'Activar sonido' : 'Silenciar'}
-                  title={isMuted ? 'Activar sonido' : 'Silenciar'}
+                  className={`btn btn--tune ${isTunedIn ? 'btn--tune-live' : ''}`}
+                  onClick={onTuneToggle}
+                  disabled={!current}
                 >
-                  {isMuted || volume === 0 ? '🔇' : volume < 0.5 ? '🔉' : '🔊'}
+                  <span className="btn--tune__dot" aria-hidden="true" />
+                  {isTunedIn ? 'Desconectar señal' : 'Sintonizar en vivo'}
                 </button>
-                <input
-                  type="range"
-                  min="0"
-                  max="1"
-                  step="0.01"
-                  value={isMuted ? 0 : volume}
-                  onChange={(event) => onVolumeChange(Number(event.target.value))}
-                  aria-label="Volumen del receptor"
-                  className="volume-slider"
-                />
-                <span className="volume-readout">
-                  {Math.round((isMuted ? 0 : volume) * 100)}%
-                </span>
+
+                <div className="volume-dock">
+                  <button
+                    type="button"
+                    className="btn btn--icon"
+                    onClick={onToggleMute}
+                    aria-label={isMuted ? 'Activar sonido' : 'Silenciar'}
+                    title={isMuted ? 'Activar sonido' : 'Silenciar'}
+                  >
+                    {isMuted || volume === 0 ? '🔇' : volume < 0.5 ? '🔉' : '🔊'}
+                  </button>
+                  <input
+                    type="range"
+                    min="0"
+                    max="1"
+                    step="0.01"
+                    value={isMuted ? 0 : volume}
+                    onChange={(event) => onVolumeChange(Number(event.target.value))}
+                    aria-label="Volumen del receptor"
+                    className="volume-slider"
+                  />
+                  <span className="volume-readout">
+                    {Math.round((isMuted ? 0 : volume) * 100)}%
+                  </span>
+                </div>
+
+                {isTunedIn && (
+                  <button
+                    type="button"
+                    className="btn btn--ghost btn--compact"
+                    onClick={onResync}
+                    title="Resincronizar al segundo exacto del servidor"
+                  >
+                    Resincronizar
+                  </button>
+                )}
               </div>
 
-              {isTunedIn && (
-                <button
-                  type="button"
-                  className="btn btn--ghost btn--compact"
-                  onClick={onResync}
-                  title="Resincronizar al segundo exacto del servidor"
-                >
-                  Resincronizar
-                </button>
+              {streamError && (
+                <p className="inline-alert inline-alert--error" role="alert">
+                  {streamError}
+                </p>
               )}
             </div>
-
-            {streamError && (
-              <p className="inline-alert inline-alert--error" role="alert">
-                {streamError}
-              </p>
-            )}
           </div>
-        </div>
+        )}
 
         <DigitalEqualizer
           isTunedIn={isTunedIn}
@@ -192,7 +204,7 @@ export function LiveBroadcastDeck({
           onToggleEq={equalizer.toggleEq}
           onResetEq={equalizer.resetEq}
         />
-      </section>
+      </ReflectiveGlassCard>
 
       <section className="schedule-grid" aria-label="Programación de la emisora">
         <div className="schedule-card">

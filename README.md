@@ -6,7 +6,11 @@ Aplicación web oficial de **Schizoid Radio** construida con **React 19 + Vite 6
 
 ## Funcionalidades principales
 
-- **Identidad corporativa Schizoid Radio:** logo oficial integrado (`src/assets/image/logo.png`) y paleta visual en negro profundo (`#050507`), rojo carmesí (`#e50924` / `#ff1e3c`) y morado oscuro (`#3b0a54` / `#6b1d8f`).
+- **Identidad corporativa y efectos visuales optimizados (inspirados en React Bits):**
+  - **Fondo `GhostFibersBackground`:** shader WebGL ligero de fibras luminosas torsionadas en negro/rojo/morado oscuro (escala 0.65×, tope 28 FPS y pausa automática al cambiar de pestaña para mínimo consumo).
+  - **Panel `ReflectiveGlassCard`:** cristal transparente (*glassmorphism* que deja pasar el fondo *Ghost Fibers*) combinado con superficie metálica cepillada, inclinación 3D sutil y brillo especular reactivo al cursor.
+  - **Visualizador `ElectricLogoVisualizer`:** traza el contorno alfa real de `src/assets/image/logo.png` con filamentos eléctricos y 56 arcos radiales controlados en vivo por el espectro del ecualizador y reactivos al puntero.
+  - **Loaders `CometDialLoader`:** dial circular con estela tipo cometa para estados de espera, sintonización inicial, buffering y cargas de la cabina admin.
 - **Emisión continua única (Live Broadcasting):**
   - El oyente no controla la reproducción (no puede elegir pistas, adelantar, retroceder ni pausar en diferido).
   - Un único botón **Sintonizar en vivo / Desconectar señal** conecta el receptor al segundo exacto de la señal maestra del servidor mediante **SSE** (`/api/broadcast/events`), con autocorrección de deriva, barra de progreso en vivo de solo lectura, control de volumen, **A continuación** y bitácora **Recién sonó**.
@@ -42,8 +46,12 @@ Aplicación web oficial de **Schizoid Radio** construida con **React 19 + Vite 6
     │   └── radioApi.js               # Cliente REST/SSE para broadcast, streams y API admin
     └── components/
         ├── Header.jsx                # Logo, estado ON AIR, contador de oyentes y acceso Cabina Admin
+        ├── GhostFibersBackground.jsx # Fondo WebGL Ghost Fibers optimizado para bajo consumo
+        ├── ReflectiveGlassCard.jsx   # Panel de cristal transparente + acabado metálico reflectivo
+        ├── ElectricLogoVisualizer.jsx# Logo eléctrico reactivo al espectro de audio y al puntero
+        ├── CometDialLoader.jsx       # Loader circular Comet Dial para esperas y buffering
         ├── LiveBroadcastDeck.jsx     # Consola de recepción en vivo, línea de tiempo, Up Next e historial
-        ├── DigitalEqualizer.jsx      # Analizador espectral digital + faders de 7 bandas y presets
+        ├── DigitalEqualizer.jsx      # Controles del ecualizador digital de 7 bandas, presets y medidores LED
         └── AdminPanel.jsx            # Login admin, cargador de audios y automatización de cabina
 ```
 

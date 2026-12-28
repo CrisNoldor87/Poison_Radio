@@ -7,6 +7,7 @@ import {
   syncTrackDuration,
 } from './services/radioApi.js';
 import { useAudioEqualizer } from './hooks/useAudioEqualizer.js';
+import { GhostFibersBackground } from './components/GhostFibersBackground.jsx';
 import { Header } from './components/Header.jsx';
 import { LiveBroadcastDeck } from './components/LiveBroadcastDeck.jsx';
 import { AdminPanel } from './components/AdminPanel.jsx';
@@ -334,8 +335,7 @@ export default function App() {
 
   return (
     <div className="app-shell">
-      <div className="bg-glow bg-glow--red" aria-hidden="true" />
-      <div className="bg-glow bg-glow--purple" aria-hidden="true" />
+      <GhostFibersBackground active={isTunedIn} />
 
       {/* Elemento de audio global montado siempre para que la radio no se corte al entrar a Admin */}
       <audio
