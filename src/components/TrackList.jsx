@@ -1,4 +1,7 @@
+import { useEffect, useState } from 'react';
 import { formatAudioBadge, formatBytes } from '../services/radioApi.js';
+
+const PAGE_SIZE = 80;
 
 export function TrackList({
   tracks,
@@ -15,6 +18,12 @@ export function TrackList({
   onSelectTrack,
   onRetry,
 }) {
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+
+  useEffect(() => {
+    setVisibleCount(PAGE_SIZE);
+  }, [selectedGenre, searchQuery]);
+
   const normalizedQuery = searchQuery.trim().toLowerCase();
   const filteredTracks = normalizedQuery
     ? tracks.filter(
@@ -26,13 +35,17 @@ export function TrackList({
       )
     : tracks;
 
+  const visibleTracks = filteredTracks.slice(0, visibleCount);
+  const remainingCount = filteredTracks.length - visibleTracks.length;
+
   return (
     <section className="playlist-panel" aria-label="Lista de canciones">
       <div className="playlist-panel__header">
         <div>
           <h2 className="section-title">Librería de emisión</h2>
           <p className="section-subtitle">
-            Lista obtenida dinámicamente desde <code>GET /api/tracks</code>
+            Mostrando {visibleTracks.length} de {filteredTracks.length}{' '}
+            {filteredTracks.length === 1 ? 'canción' : 'canciones'} · <code>GET /api/tracks</code>
           </p>
         </div>
 
@@ -117,42 +130,56 @@ export function TrackList({
           <p>Prueba con otro término de búsqueda o selecciona otra estación.</p>
         </div>
       ) : (
-        <ul className="track-list" role="list">
-          {filteredTracks.map((track, idx) => {
-            const isActive = track.id === currentTrackId;
-            return (
-              <li key={track.id}>
-                <button
-                  type="button"
-                  className={`track-row ${isActive ? 'track-row--active' : ''}`}
-                  onClick={() => onSelectTrack(track)}
-                  aria-current={isActive ? 'true' : undefined}
-                >
-                  <span className="track-row__index">
-                    {isActive && isPlaying ? '▶' : String(idx + 1).padStart(2, '0')}
-                  </span>
-
-                  <span className="track-row__info">
-                    <span className="track-row__title">{track.title}</span>
-                    <span className="track-row__filename">
-                      {track.folder ? `${track.folder} · ${track.name}` : track.name}
+        <>
+          <ul className="track-list" role="list">
+            {visibleTracks.map((track, idx) => {
+              const isActive = track.id === currentTrackId;
+              return (
+                <li key={track.id}>
+                  <button
+                    type="button"
+                    className={`track-row ${isActive ? 'track-row--active' : ''}`}
+                    onClick={() => onSelectTrack(track)}
+                    aria-current={isActive ? 'true' : undefined}
+                  >
+                    <span className="track-row__index">
+                      {isActive && isPlaying ? '▶' : String(idx + 1).padStart(2, '0')}
                     </span>
-                  </span>
 
-                  <span className="track-row__meta">
-                    {track.genre && selectedGenre === 'ALL' && (
-                      <span className="tag tag--violet">{track.genre}</span>
-                    )}
-                    <span className="tag">
-                      {formatAudioBadge(track.mimeType, track.name)}
+                    <span className="track-row__info">
+                      <span className="track-row__title">{track.title}</span>
+                      <span className="track-row__filename">
+                        {track.folder ? `${track.folder} · ${track.name}` : track.name}
+                      </span>
                     </span>
-                    <span className="track-row__size">{formatBytes(track.size)}</span>
-                  </span>
-                </button>
-              </li>
-            );
-          })}
-        </ul>
+
+                    <span className="track-row__meta">
+                      {track.genre && selectedGenre === 'ALL' && (
+                        <span className="tag tag--violet">{track.genre}</span>
+                      )}
+                      <span className="tag">
+                        {formatAudioBadge(track.mimeType, track.name)}
+                      </span>
+                      <span className="track-row__size">{formatBytes(track.size)}</span>
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+
+          {remainingCount > 0 && (
+            <div className="load-more-wrap">
+              <button
+                type="button"
+                className="btn btn--ghost"
+                onClick={() => setVisibleCount((count) => count + PAGE_SIZE)}
+              >
+                Mostrar más ({remainingCount} restantes)
+              </button>
+            </div>
+          )}
+        </>
       )}
     </section>
   );

@@ -671,6 +671,12 @@ code {
   animation: shimmer 1.4s infinite;
 }
 
+.load-more-wrap {
+  display: flex;
+  justify-content: center;
+  padding-top: 0.35rem;
+}
+
 .radio-footer {
   text-align: center;
   font-size: 0.8rem;
