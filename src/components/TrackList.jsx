@@ -2,6 +2,10 @@ import { formatAudioBadge, formatBytes } from '../services/radioApi.js';
 
 export function TrackList({
   tracks,
+  totalLibraryCount,
+  genres,
+  selectedGenre,
+  onSelectGenre,
   currentTrackId,
   isPlaying,
   isLoading,
@@ -16,7 +20,9 @@ export function TrackList({
     ? tracks.filter(
         (track) =>
           track.title.toLowerCase().includes(normalizedQuery) ||
-          track.name.toLowerCase().includes(normalizedQuery)
+          track.name.toLowerCase().includes(normalizedQuery) ||
+          (track.folder || '').toLowerCase().includes(normalizedQuery) ||
+          (track.genre || '').toLowerCase().includes(normalizedQuery)
       )
     : tracks;
 
@@ -36,11 +42,38 @@ export function TrackList({
             type="search"
             value={searchQuery}
             onChange={(event) => onSearchChange(event.target.value)}
-            placeholder="Filtrar por título o archivo…"
-            disabled={isLoading || tracks.length === 0}
+            placeholder="Filtrar por canción, artista o género…"
+            disabled={isLoading || totalLibraryCount === 0}
           />
         </label>
       </div>
+
+      {!error && genres.length > 0 && (
+        <div className="genre-bar" role="tablist" aria-label="Estaciones por género">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={selectedGenre === 'ALL'}
+            className={`genre-pill ${selectedGenre === 'ALL' ? 'genre-pill--active' : ''}`}
+            onClick={() => onSelectGenre('ALL')}
+          >
+            Todas ({totalLibraryCount})
+          </button>
+
+          {genres.map((genre) => (
+            <button
+              key={genre}
+              type="button"
+              role="tab"
+              aria-selected={selectedGenre === genre}
+              className={`genre-pill ${selectedGenre === genre ? 'genre-pill--active' : ''}`}
+              onClick={() => onSelectGenre(genre)}
+            >
+              {genre}
+            </button>
+          ))}
+        </div>
+      )}
 
       {error ? (
         <div className="state-card state-card--error" role="alert">
@@ -64,13 +97,13 @@ export function TrackList({
             Reintentar conexión
           </button>
         </div>
-      ) : isLoading && tracks.length === 0 ? (
+      ) : isLoading && totalLibraryCount === 0 ? (
         <div className="skeleton-list" aria-busy="true" aria-label="Cargando canciones">
           {Array.from({ length: 5 }).map((_, index) => (
             <div className="skeleton-row" key={index} />
           ))}
         </div>
-      ) : tracks.length === 0 ? (
+      ) : totalLibraryCount === 0 ? (
         <div className="state-card">
           <h3>La carpeta de música está vacía</h3>
           <p>
@@ -81,7 +114,7 @@ export function TrackList({
       ) : filteredTracks.length === 0 ? (
         <div className="state-card">
           <h3>Sin resultados para &ldquo;{searchQuery}&rdquo;</h3>
-          <p>Prueba con otro término de búsqueda.</p>
+          <p>Prueba con otro término de búsqueda o selecciona otra estación.</p>
         </div>
       ) : (
         <ul className="track-list" role="list">
@@ -101,10 +134,15 @@ export function TrackList({
 
                   <span className="track-row__info">
                     <span className="track-row__title">{track.title}</span>
-                    <span className="track-row__filename">{track.name}</span>
+                    <span className="track-row__filename">
+                      {track.folder ? `${track.folder} · ${track.name}` : track.name}
+                    </span>
                   </span>
 
                   <span className="track-row__meta">
+                    {track.genre && selectedGenre === 'ALL' && (
+                      <span className="tag tag--violet">{track.genre}</span>
+                    )}
                     <span className="tag">
                       {formatAudioBadge(track.mimeType, track.name)}
                     </span>

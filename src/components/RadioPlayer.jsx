@@ -98,13 +98,18 @@ export function RadioPlayer({
             </h2>
             {currentTrack ? (
               <div className="now-playing__tags">
+                {currentTrack.genre && (
+                  <span className="tag tag--violet">{currentTrack.genre}</span>
+                )}
                 <span className="tag tag--accent">
                   {formatAudioBadge(currentTrack.mimeType, currentTrack.name)}
                 </span>
                 <span className="tag">{formatBytes(currentTrack.size)}</span>
-                <span className="tag tag--mono" title="Streaming proxied desde Express">
-                  206 Range Proxy
-                </span>
+                {currentTrack.folder && currentTrack.folder !== currentTrack.genre && (
+                  <span className="tag" title={currentTrack.folder}>
+                    {currentTrack.folder}
+                  </span>
+                )}
               </div>
             ) : (
               <p className="now-playing__hint">

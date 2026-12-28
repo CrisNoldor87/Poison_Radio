@@ -1,13 +1,16 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { fetchTracks } from './services/radioApi.js';
 import { Header } from './components/Header.jsx';
 import { RadioPlayer } from './components/RadioPlayer.jsx';
 import { TrackList } from './components/TrackList.jsx';
 
 const REPEAT_CYCLE = ['all', 'one', 'off'];
+const ALL_GENRES = 'ALL';
 
 export default function App() {
   const [tracks, setTracks] = useState([]);
+  const [genres, setGenres] = useState([]);
+  const [selectedGenre, setSelectedGenre] = useState(ALL_GENRES);
   const [currentTrackId, setCurrentTrackId] = useState(null);
   const [isPlaying, setIsPlaying] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
@@ -24,7 +27,12 @@ export default function App() {
     try {
       const data = await fetchTracks({ refresh });
       const list = Array.isArray(data.tracks) ? data.tracks : [];
+      const availableGenres = Array.isArray(data.genres) ? data.genres : [];
       setTracks(list);
+      setGenres(availableGenres);
+      setSelectedGenre((prev) =>
+        prev === ALL_GENRES || availableGenres.includes(prev) ? prev : ALL_GENRES
+      );
       setCurrentTrackId((prevId) => {
         if (prevId && list.some((track) => track.id === prevId)) {
           return prevId;
@@ -46,19 +54,31 @@ export default function App() {
     loadLibrary();
   }, [loadLibrary]);
 
-  const currentIndex = tracks.findIndex((track) => track.id === currentTrackId);
-  const currentTrack = currentIndex >= 0 ? tracks[currentIndex] : null;
+  const stationTracks = useMemo(() => {
+    if (selectedGenre === ALL_GENRES) {
+      return tracks;
+    }
+    return tracks.filter((track) => track.genre === selectedGenre);
+  }, [tracks, selectedGenre]);
+
+  const currentTrack = useMemo(
+    () => tracks.find((track) => track.id === currentTrackId) || null,
+    [tracks, currentTrackId]
+  );
+
+  const activeQueue = stationTracks.length > 0 ? stationTracks : tracks;
+  const currentQueueIndex = activeQueue.findIndex((track) => track.id === currentTrackId);
 
   const selectTrackByIndex = useCallback(
     (nextIndex) => {
-      if (tracks.length === 0) {
+      if (activeQueue.length === 0) {
         return;
       }
-      const safeIndex = ((nextIndex % tracks.length) + tracks.length) % tracks.length;
-      setCurrentTrackId(tracks[safeIndex].id);
+      const safeIndex = ((nextIndex % activeQueue.length) + activeQueue.length) % activeQueue.length;
+      setCurrentTrackId(activeQueue[safeIndex].id);
       setAutoPlaySignal((value) => value + 1);
     },
-    [tracks]
+    [activeQueue]
   );
 
   const handleSelectTrack = useCallback((track) => {
@@ -66,34 +86,40 @@ export default function App() {
     setAutoPlaySignal((value) => value + 1);
   }, []);
 
+  const handleSelectGenre = useCallback((genre) => {
+    setSelectedGenre(genre);
+  }, []);
+
   const handleNext = useCallback(() => {
-    if (tracks.length === 0) {
+    if (activeQueue.length === 0) {
       return;
     }
 
-    if (shuffle && tracks.length > 1) {
-      let randomIndex = currentIndex;
-      while (randomIndex === currentIndex) {
-        randomIndex = Math.floor(Math.random() * tracks.length);
+    if (shuffle && activeQueue.length > 1) {
+      let randomIndex = currentQueueIndex;
+      while (randomIndex === currentQueueIndex) {
+        randomIndex = Math.floor(Math.random() * activeQueue.length);
       }
       selectTrackByIndex(randomIndex);
       return;
     }
 
-    if (currentIndex + 1 >= tracks.length && repeatMode === 'off') {
+    const baseIndex = currentQueueIndex >= 0 ? currentQueueIndex : -1;
+    if (baseIndex + 1 >= activeQueue.length && repeatMode === 'off') {
       setIsPlaying(false);
       return;
     }
 
-    selectTrackByIndex(currentIndex + 1);
-  }, [tracks.length, shuffle, currentIndex, repeatMode, selectTrackByIndex]);
+    selectTrackByIndex(baseIndex + 1);
+  }, [activeQueue.length, shuffle, currentQueueIndex, repeatMode, selectTrackByIndex]);
 
   const handlePrevious = useCallback(() => {
-    if (tracks.length === 0) {
+    if (activeQueue.length === 0) {
       return;
     }
-    selectTrackByIndex(currentIndex - 1);
-  }, [tracks.length, currentIndex, selectTrackByIndex]);
+    const baseIndex = currentQueueIndex >= 0 ? currentQueueIndex : 0;
+    selectTrackByIndex(baseIndex - 1);
+  }, [activeQueue.length, currentQueueIndex, selectTrackByIndex]);
 
   const handleCycleRepeat = useCallback(() => {
     setRepeatMode((prev) => {
@@ -119,8 +145,8 @@ export default function App() {
         <main className="main-stack">
           <RadioPlayer
             currentTrack={currentTrack}
-            trackIndex={currentIndex}
-            totalTracks={tracks.length}
+            trackIndex={currentQueueIndex >= 0 ? currentQueueIndex : 0}
+            totalTracks={activeQueue.length}
             isPlaying={isPlaying}
             shuffle={shuffle}
             repeatMode={repeatMode}
@@ -133,7 +159,11 @@ export default function App() {
           />
 
           <TrackList
-            tracks={tracks}
+            tracks={stationTracks}
+            totalLibraryCount={tracks.length}
+            genres={genres}
+            selectedGenre={selectedGenre}
+            onSelectGenre={handleSelectGenre}
             currentTrackId={currentTrackId}
             isPlaying={isPlaying}
             isLoading={isLoading}
