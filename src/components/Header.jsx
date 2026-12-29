@@ -10,10 +10,10 @@ export function Header({
   onToggleView,
 }) {
   const statusLabel = isTunedIn
-    ? 'ON AIR · SINTONIZADO'
+    ? 'ON AIR'
     : isLive
-      ? 'SEÑAL EN VIVO'
-      : 'FUERA DE LÍNEA';
+      ? 'EN VIVO'
+      : 'OFFLINE';
 
   const statusClass = isTunedIn
     ? 'status-pill status-pill--live'
@@ -23,21 +23,35 @@ export function Header({
 
   return (
     <header className="radio-header">
-      <div className="brand-group">
-        <div className={`brand-logo-wrap ${isTunedIn ? 'brand-logo-wrap--live' : ''}`}>
-          <img
-            src={logoImg}
-            alt="Logo oficial de Schizoid Radio"
-            className="brand-logo"
-          />
+      <div className="radio-header__top">
+        <div className="brand-group">
+          <div className={`brand-logo-wrap ${isTunedIn ? 'brand-logo-wrap--live' : ''}`}>
+            <img
+              src={logoImg}
+              alt="Logo oficial de Schizoid Radio"
+              className="brand-logo"
+            />
+          </div>
+          <div className="brand-copy">
+            <p className="brand-eyebrow">LIVE BROADCASTING</p>
+            <h1 className="brand-title">SCHIZOID RADIO</h1>
+          </div>
         </div>
-        <div>
-          <p className="brand-eyebrow">CONTINUOUS LIVE BROADCASTING</p>
-          <h1 className="brand-title">SCHIZOID RADIO</h1>
-        </div>
+
+        <button
+          type="button"
+          className={`btn radio-header__nav-btn ${activeView === 'admin' ? 'btn--primary' : 'btn--ghost'}`}
+          onClick={onToggleView}
+        >
+          {activeView === 'admin'
+            ? 'Volver a Radio'
+            : isAdminAuthenticated
+              ? 'Cabina Admin ●'
+              : 'Cabina Admin'}
+        </button>
       </div>
 
-      <div className="header-actions">
+      <div className="header-telemetry" aria-label="Estado de la emisora">
         <span className={statusClass}>
           <span className="status-pill__dot" aria-hidden="true" />
           {statusLabel}
@@ -52,18 +66,6 @@ export function Header({
             {totalTracks} pistas
           </span>
         )}
-
-        <button
-          type="button"
-          className={`btn ${activeView === 'admin' ? 'btn--primary' : 'btn--ghost'}`}
-          onClick={onToggleView}
-        >
-          {activeView === 'admin'
-            ? 'Volver a Radio'
-            : isAdminAuthenticated
-              ? 'Cabina Admin ●'
-              : 'Cabina Admin'}
-        </button>
       </div>
     </header>
   );

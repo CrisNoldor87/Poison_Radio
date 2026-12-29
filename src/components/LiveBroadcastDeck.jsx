@@ -170,21 +170,26 @@ export function LiveBroadcastDeck({
 
               {/* Barra de progreso SOLO LECTURA (el oyente no controla ni adelanta la transmisión) */}
               <div className="live-timeline" aria-label="Progreso en vivo de la emisión">
-                <div className="live-timeline__bar">
-                  <div
-                    className="live-timeline__fill"
-                    style={{ width: `${progressPct}%` }}
-                  />
-                  <span
-                    className="live-timeline__cursor"
-                    style={{ left: `${progressPct}%` }}
-                    aria-hidden="true"
-                  />
+                <div className="live-timeline__bar-wrap">
+                  <div className="live-timeline__bar">
+                    <div
+                      className="live-timeline__fill"
+                      style={{ width: `${progressPct}%` }}
+                    />
+                    <span
+                      className="live-timeline__cursor"
+                      style={{ left: `${progressPct}%` }}
+                      aria-hidden="true"
+                    />
+                  </div>
                 </div>
                 <div className="live-timeline__meta">
                   <span>{formatDuration(elapsedSeconds)}</span>
-                  <span className="live-timeline__sync-label">
+                  <span className="live-timeline__sync-label live-timeline__sync-label--full">
                     ● TRANSMISIÓN CONTINUA SINCRONIZADA
+                  </span>
+                  <span className="live-timeline__sync-label live-timeline__sync-label--short">
+                    ● EN VIVO · SYNC
                   </span>
                   <span>{duration > 0 ? formatDuration(duration) : '--:--'}</span>
                 </div>
