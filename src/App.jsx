@@ -13,14 +13,18 @@ import { LiveBroadcastDeck } from './components/LiveBroadcastDeck.jsx';
 import { AdminPanel } from './components/AdminPanel.jsx';
 
 const ADMIN_TOKEN_KEY = 'schizoid_admin_token';
-const DRIFT_TOLERANCE_SECONDS = 2.6;
+const DRIFT_TOLERANCE_SECONDS = 8;
+const DRIFT_COOLDOWN_MS = 15_000;
 
 export default function App() {
   const audioRef = useRef(null);
+  const broadcastStateRef = useRef(null);
+  const isTunedInRef = useRef(false);
   const clockOffsetRef = useRef(0);
   const currentQueueKeyRef = useRef(null);
   const reportedDurationKeyRef = useRef(null);
-  const intentionalDisconnectRef = useRef(false);
+  const pendingInitialSeekRef = useRef(false);
+  const lastDriftSeekAtRef = useRef(0);
 
   const [broadcastState, setBroadcastState] = useState(null);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
@@ -29,6 +33,7 @@ export default function App() {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState(null);
   const [streamError, setStreamError] = useState('');
+  const [useCorsAudio, setUseCorsAudio] = useState(true);
 
   const [volume, setVolume] = useState(0.85);
   const [isMuted, setIsMuted] = useState(false);
@@ -57,6 +62,7 @@ export default function App() {
       if (typeof incoming.serverTimeMs === 'number') {
         clockOffsetRef.current = incoming.serverTimeMs - Date.now();
       }
+      broadcastStateRef.current = incoming;
       setBroadcastState(incoming);
       setElapsedSeconds(computeLiveOffset(incoming));
       setError(null);
@@ -79,6 +85,56 @@ export default function App() {
       return null;
     }
   }, [applyBroadcastState]);
+
+  // Carga y reproduce el elemento actual de forma única y sin dobles .load()
+  const loadAndPlayLiveItem = useCallback(
+    (state, { forceReload = false } = {}) => {
+      const audio = audioRef.current;
+      const item = state?.currentItem;
+      if (!audio || !item) {
+        return;
+      }
+
+      const streamUrl = resolveApiUrl(item.streamUrl);
+      const isNewQueueItem = currentQueueKeyRef.current !== item.queueKey;
+
+      if (!isNewQueueItem && !forceReload && audio.src) {
+        if (audio.paused && isTunedInRef.current) {
+          audio.play().catch(() => {});
+        }
+        return;
+      }
+
+      currentQueueKeyRef.current = item.queueKey;
+      pendingInitialSeekRef.current = true;
+      lastDriftSeekAtRef.current = Date.now();
+      setStreamError('');
+      setIsBuffering(true);
+
+      if (useCorsAudio) {
+        equalizer.ensureAudioGraph();
+      }
+
+      audio.src = streamUrl;
+      audio.load();
+
+      const playPromise = audio.play();
+      if (playPromise && typeof playPromise.catch === 'function') {
+        playPromise.catch((err) => {
+          if (err?.name === 'AbortError') {
+            return;
+          }
+          setIsBuffering(false);
+          if (err?.name === 'NotAllowedError') {
+            isTunedInRef.current = false;
+            setIsTunedIn(false);
+            setStreamError('El navegador bloqueó el audio. Pulsa "Sintonizar en vivo" de nuevo.');
+          }
+        });
+      }
+    },
+    [equalizer, useCorsAudio]
+  );
 
   // Validar token admin guardado en sessionStorage
   useEffect(() => {
@@ -117,7 +173,12 @@ export default function App() {
       eventSource.addEventListener('listeners', (event) => {
         try {
           const { listenersCount } = JSON.parse(event.data);
-          setBroadcastState((prev) => (prev ? { ...prev, listenersCount } : prev));
+          setBroadcastState((prev) => {
+            if (!prev) return prev;
+            const next = { ...prev, listenersCount };
+            broadcastStateRef.current = next;
+            return next;
+          });
         } catch {
           // noop
         }
@@ -130,7 +191,12 @@ export default function App() {
             clockOffsetRef.current = serverTimeMs - Date.now();
           }
           if (typeof listenersCount === 'number') {
-            setBroadcastState((prev) => (prev ? { ...prev, listenersCount } : prev));
+            setBroadcastState((prev) => {
+              if (!prev) return prev;
+              const next = { ...prev, listenersCount };
+              broadcastStateRef.current = next;
+              return next;
+            });
           }
         } catch {
           // noop
@@ -142,7 +208,7 @@ export default function App() {
 
     const fallbackInterval = window.setInterval(() => {
       refreshBroadcastNow();
-    }, 20_000);
+    }, 25_000);
 
     return () => {
       window.clearInterval(fallbackInterval);
@@ -152,92 +218,60 @@ export default function App() {
     };
   }, [refreshBroadcastNow, applyBroadcastState]);
 
-  // Sincronización del elemento <audio> con la pista activa al aire
-  const syncAudioElementToLive = useCallback(
-    async (state, { forceReload = false } = {}) => {
-      const audio = audioRef.current;
-      const item = state?.currentItem;
-      if (!audio || !item) {
+  // Cuando cambia la pista en el servidor (SSE o respaldo) y el oyente está sintonizado
+  const activeQueueKey = broadcastState?.currentItem?.queueKey || null;
+  useEffect(() => {
+    if (!isTunedInRef.current || !activeQueueKey) {
+      return;
+    }
+    if (currentQueueKeyRef.current !== activeQueueKey && broadcastStateRef.current) {
+      loadAndPlayLiveItem(broadcastStateRef.current);
+    }
+  }, [activeQueueKey, loadAndPlayLiveItem]);
+
+  // Si caemos al modo respaldo sin crossOrigin, reanudar reproducción automáticamente
+  useEffect(() => {
+    if (!useCorsAudio && isTunedInRef.current && broadcastStateRef.current?.currentItem) {
+      loadAndPlayLiveItem(broadcastStateRef.current, { forceReload: true });
+    }
+  }, [useCorsAudio, loadAndPlayLiveItem]);
+
+  // Reloj visual en vivo (250 ms) y autocorrección de deriva con enfriamiento seguro
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      const state = broadcastStateRef.current;
+      if (!state?.currentItem) {
         return;
       }
 
-      const streamUrl = resolveApiUrl(item.streamUrl);
       const liveOffset = computeLiveOffset(state);
-      const isNewQueueItem = currentQueueKeyRef.current !== item.queueKey;
-
-      if (isNewQueueItem || forceReload || !audio.src) {
-        currentQueueKeyRef.current = item.queueKey;
-        setStreamError('');
-        setIsBuffering(true);
-        audio.src = streamUrl;
-        audio.load();
-
-        const seekAndPlay = () => {
-          const freshOffset = computeLiveOffset(state);
-          if (Number.isFinite(audio.duration) && audio.duration > 1) {
-            audio.currentTime = Math.min(freshOffset, Math.max(0, audio.duration - 0.4));
-          } else {
-            audio.currentTime = freshOffset;
-          }
-          audio.play().catch(() => {
-            setStreamError('El navegador bloqueó el audio. Pulsa "Sintonizar en vivo" de nuevo.');
-            setIsTunedIn(false);
-          });
-        };
-
-        if (audio.readyState >= 1) {
-          seekAndPlay();
-        } else {
-          audio.addEventListener('loadedmetadata', seekAndPlay, { once: true });
-        }
-      } else {
-        if (Math.abs(audio.currentTime - liveOffset) > DRIFT_TOLERANCE_SECONDS) {
-          if (Number.isFinite(audio.duration) && audio.duration > 1) {
-            audio.currentTime = Math.min(liveOffset, Math.max(0, audio.duration - 0.4));
-          }
-        }
-        if (audio.paused) {
-          audio.play().catch(() => {});
-        }
-      }
-    },
-    [computeLiveOffset]
-  );
-
-  // Cuando cambia la pista en emisión y el oyente está sintonizado, cambiar automáticamente
-  useEffect(() => {
-    if (!isTunedIn || !broadcastState?.currentItem) {
-      return;
-    }
-    if (currentQueueKeyRef.current !== broadcastState.currentItem.queueKey) {
-      syncAudioElementToLive(broadcastState);
-    }
-  }, [isTunedIn, broadcastState, syncAudioElementToLive]);
-
-  // Reloj visual en vivo (250 ms) y autocorrección de deriva
-  useEffect(() => {
-    if (!broadcastState?.currentItem) {
-      return undefined;
-    }
-
-    const timer = window.setInterval(() => {
-      const liveOffset = computeLiveOffset(broadcastState);
       setElapsedSeconds(liveOffset);
 
-      if (isTunedIn && audioRef.current && !audioRef.current.paused && !isBuffering) {
-        const audio = audioRef.current;
-        if (
-          Number.isFinite(audio.duration) &&
-          audio.duration > 1 &&
-          Math.abs(audio.currentTime - liveOffset) > DRIFT_TOLERANCE_SECONDS
-        ) {
-          audio.currentTime = Math.min(liveOffset, Math.max(0, audio.duration - 0.4));
-        }
+      // En modo respaldo cliente (si backend aún no tiene /broadcast/now), avanzar al terminar
+      if (state.fallbackMode && state.endsAtMs && Date.now() >= state.endsAtMs) {
+        refreshBroadcastNow();
+        return;
+      }
+
+      const audio = audioRef.current;
+      if (
+        isTunedInRef.current &&
+        audio &&
+        !audio.paused &&
+        !audio.seeking &&
+        audio.readyState >= 3 &&
+        Number.isFinite(audio.duration) &&
+        audio.duration > 3 &&
+        Date.now() - lastDriftSeekAtRef.current > DRIFT_COOLDOWN_MS &&
+        Math.abs(audio.currentTime - liveOffset) > DRIFT_TOLERANCE_SECONDS
+      ) {
+        lastDriftSeekAtRef.current = Date.now();
+        audio.currentTime = Math.min(liveOffset, Math.max(0, audio.duration - 1));
       }
     }, 250);
 
     return () => window.clearInterval(timer);
-  }, [broadcastState, isTunedIn, isBuffering, computeLiveOffset]);
+  }, [computeLiveOffset, refreshBroadcastNow]);
 
   // Aplicar volumen / silencio al elemento <audio>
   useEffect(() => {
@@ -247,63 +281,95 @@ export default function App() {
     }
     audio.volume = volume;
     audio.muted = isMuted;
-  }, [volume, isMuted]);
+  }, [volume, isMuted, useCorsAudio]);
 
-  const handleTuneToggle = async () => {
+  const handleTuneToggle = () => {
     const audio = audioRef.current;
     if (!audio) {
       return;
     }
 
-    if (isTunedIn) {
-      intentionalDisconnectRef.current = true;
+    if (isTunedInRef.current) {
+      isTunedInRef.current = false;
+      currentQueueKeyRef.current = null;
+      pendingInitialSeekRef.current = false;
+      setIsTunedIn(false);
+      setIsBuffering(false);
+      setStreamError('');
       audio.pause();
       audio.removeAttribute('src');
       audio.load();
-      currentQueueKeyRef.current = null;
-      setIsTunedIn(false);
-      setIsBuffering(false);
       return;
     }
 
-    intentionalDisconnectRef.current = false;
-    setStreamError('');
-    equalizer.ensureAudioGraph();
+    // Sintonización SÍNCRONA dentro del clic para respetar la política de autoplay
+    isTunedInRef.current = true;
     setIsTunedIn(true);
+    setStreamError('');
 
-    const latest = (await refreshBroadcastNow()) || broadcastState;
-    if (latest?.currentItem) {
-      await syncAudioElementToLive(latest, { forceReload: true });
+    const currentState = broadcastStateRef.current;
+    if (currentState?.currentItem) {
+      loadAndPlayLiveItem(currentState, { forceReload: true });
+    } else {
+      refreshBroadcastNow().then((latest) => {
+        if (latest?.currentItem && isTunedInRef.current) {
+          loadAndPlayLiveItem(latest, { forceReload: true });
+        }
+      });
     }
   };
 
   const handleResync = async () => {
     const latest = await refreshBroadcastNow();
-    if (latest?.currentItem && isTunedIn) {
-      await syncAudioElementToLive(latest, { forceReload: true });
+    if (latest?.currentItem && isTunedInRef.current) {
+      loadAndPlayLiveItem(latest, { forceReload: true });
     }
   };
 
   const handleLoadedMetadata = () => {
     const audio = audioRef.current;
-    const item = broadcastState?.currentItem;
-    if (!audio || !item || !Number.isFinite(audio.duration) || audio.duration < 1) {
+    const state = broadcastStateRef.current;
+    const item = state?.currentItem;
+    if (!audio || !item) {
       return;
     }
 
-    if (reportedDurationKeyRef.current !== item.queueKey) {
+    if (
+      !state.fallbackMode &&
+      Number.isFinite(audio.duration) &&
+      audio.duration >= 1 &&
+      reportedDurationKeyRef.current !== item.queueKey
+    ) {
       reportedDurationKeyRef.current = item.queueKey;
       syncTrackDuration(item.id, audio.duration);
+    }
+
+    // Saltar una única vez al segundo exacto en vivo cuando el stream ya tiene metadatos
+    if (pendingInitialSeekRef.current && isTunedInRef.current) {
+      pendingInitialSeekRef.current = false;
+      const liveOffset = computeLiveOffset(state);
+      if (liveOffset >= 2 && Number.isFinite(audio.duration) && audio.duration > 3) {
+        const clamped = Math.min(liveOffset, Math.max(0, audio.duration - 1));
+        if (Math.abs(audio.currentTime - clamped) > 2) {
+          lastDriftSeekAtRef.current = Date.now();
+          audio.currentTime = clamped;
+        }
+      }
+      if (audio.paused) {
+        audio.play().catch(() => {});
+      }
     }
   };
 
   const handleAudioEnded = () => {
-    if (!isTunedIn) {
+    if (!isTunedInRef.current) {
       return;
     }
     const audio = audioRef.current;
-    const item = broadcastState?.currentItem;
-    if (audio && item && Number.isFinite(audio.duration) && audio.duration > 1) {
+    const state = broadcastStateRef.current;
+    const item = state?.currentItem;
+
+    if (!state?.fallbackMode && audio && item && Number.isFinite(audio.duration) && audio.duration >= 1) {
       syncTrackDuration(item.id, audio.duration).finally(() => {
         refreshBroadcastNow();
       });
@@ -312,13 +378,21 @@ export default function App() {
     }
   };
 
-  const handleAudioPause = () => {
-    // Si el oyente pausa por teclas multimedia del sistema, desconectamos para mantener señal única en vivo
-    if (!intentionalDisconnectRef.current && isTunedIn && audioRef.current && !audioRef.current.ended) {
-      currentQueueKeyRef.current = null;
-      setIsTunedIn(false);
-      setIsBuffering(false);
+  const handleAudioError = () => {
+    if (!isTunedInRef.current) {
+      return;
     }
+
+    // Si falló con crossOrigin="anonymous" (ej. dominio preview), reintentamos sin crossOrigin
+    if (useCorsAudio) {
+      equalizer.resetAudioGraph();
+      currentQueueKeyRef.current = null;
+      setUseCorsAudio(false);
+      return;
+    }
+
+    setIsBuffering(false);
+    setStreamError('Interrupción temporal en el stream. Pulsa "Resincronizar" para reconectar.');
   };
 
   const handleLoginSuccess = (session) => {
@@ -337,26 +411,24 @@ export default function App() {
     <div className="app-shell">
       <GhostFibersBackground active={isTunedIn} />
 
-      {/* Elemento de audio global montado siempre para que la radio no se corte al entrar a Admin */}
+      {/* Elemento de audio global montado siempre para no cortar la radio al entrar a Admin */}
       <audio
+        key={useCorsAudio ? 'audio-cors' : 'audio-direct'}
         ref={audioRef}
-        crossOrigin="anonymous"
-        preload="auto"
+        crossOrigin={useCorsAudio ? 'anonymous' : undefined}
+        preload="metadata"
         onLoadedMetadata={handleLoadedMetadata}
-        onWaiting={() => setIsBuffering(true)}
+        onWaiting={() => {
+          if (isTunedInRef.current) setIsBuffering(true);
+        }}
         onPlaying={() => {
           setIsBuffering(false);
           setStreamError('');
+          equalizer.resumeIfNeeded();
         }}
         onCanPlay={() => setIsBuffering(false)}
         onEnded={handleAudioEnded}
-        onPause={handleAudioPause}
-        onError={() => {
-          if (isTunedIn) {
-            setIsBuffering(false);
-            setStreamError('Interrupción temporal en el stream. Pulsa "Resincronizar" para reconectar.');
-          }
-        }}
+        onError={handleAudioError}
       />
 
       <div className="app-container">

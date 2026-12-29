@@ -29,11 +29,120 @@ async function parseJsonResponse(response) {
   return payload;
 }
 
+function estimateTrackDuration(sizeBytes = 0, mimeType = '') {
+  const rateByMime = {
+    'audio/mpeg': 24_000,
+    'audio/mp4': 18_000,
+    'audio/aac': 18_000,
+    'audio/ogg': 20_000,
+    'audio/opus': 16_000,
+    'audio/flac': 112_500,
+    'audio/wav': 176_400,
+  };
+  const rate = rateByMime[mimeType] || 24_000;
+  if (!Number.isFinite(sizeBytes) || sizeBytes <= 0) return 210;
+  return Math.max(30, Math.min(3600, Math.round(sizeBytes / rate)));
+}
+
+function buildFallbackBroadcastFromTracks(tracksPayload) {
+  const tracks = Array.isArray(tracksPayload?.tracks) ? tracksPayload.tracks : [];
+  const genres = Array.isArray(tracksPayload?.genres) ? tracksPayload.genres : [];
+  const serverTimeMs = Date.now();
+
+  if (tracks.length === 0) {
+    return {
+      stationName: 'Schizoid Radio',
+      live: false,
+      fallbackMode: true,
+      serverTimeMs,
+      offsetSeconds: 0,
+      remainingSeconds: 0,
+      currentItem: null,
+      nextItem: null,
+      history: [],
+      listenersCount: 1,
+      totalTracks: 0,
+      genres,
+      broadcastSettings: { activeGenre: 'ALL', insertClipEveryNSongs: 0 },
+    };
+  }
+
+  const durations = tracks.map((t) => estimateTrackDuration(t.size, t.mimeType));
+  const totalCycleSec = durations.reduce((acc, d) => acc + d, 0);
+  const nowSec = Math.floor(serverTimeMs / 1000) % totalCycleSec;
+
+  let cursor = 0;
+  let activeIdx = 0;
+  let offsetSeconds = 0;
+  for (let i = 0; i < tracks.length; i += 1) {
+    if (nowSec < cursor + durations[i]) {
+      activeIdx = i;
+      offsetSeconds = nowSec - cursor;
+      break;
+    }
+    cursor += durations[i];
+  }
+
+  const toItem = (idx) => {
+    const t = tracks[idx];
+    const dur = durations[idx];
+    return {
+      queueKey: `fallback-${t.id}`,
+      type: 'track',
+      id: t.id,
+      title: t.title,
+      name: t.name,
+      genre: t.genre || 'General',
+      folder: t.folder || 'General',
+      category: 'music',
+      categoryLabel: 'Música',
+      mimeType: t.mimeType,
+      size: t.size,
+      streamUrl: t.streamUrl || `/api/stream/${encodeURIComponent(t.id)}`,
+      durationSeconds: dur,
+      durationConfirmed: false,
+    };
+  };
+
+  const currentItem = toItem(activeIdx);
+  const nextItem = toItem((activeIdx + 1) % tracks.length);
+  const startedAtMs = serverTimeMs - offsetSeconds * 1000;
+
+  return {
+    stationName: 'Schizoid Radio',
+    live: true,
+    fallbackMode: true,
+    serverTimeMs,
+    startedAtMs,
+    endsAtMs: startedAtMs + currentItem.durationSeconds * 1000,
+    offsetSeconds,
+    remainingSeconds: Math.max(0, currentItem.durationSeconds - offsetSeconds),
+    currentItem,
+    nextItem,
+    history: [],
+    listenersCount: 1,
+    totalTracks: tracks.length,
+    genres,
+    broadcastSettings: { activeGenre: 'ALL', insertClipEveryNSongs: 0 },
+  };
+}
+
 export async function fetchBroadcastNow() {
   const response = await fetch(resolveApiUrl('/api/broadcast/now'), {
     headers: { Accept: 'application/json' },
     cache: 'no-store',
   });
+
+  // Respaldo automático si el backend aún corre la versión anterior sin /api/broadcast/now
+  if (response.status === 404) {
+    const tracksRes = await fetch(resolveApiUrl('/api/tracks'), {
+      headers: { Accept: 'application/json' },
+      cache: 'no-store',
+    });
+    const tracksData = await parseJsonResponse(tracksRes);
+    return buildFallbackBroadcastFromTracks(tracksData);
+  }
+
   return parseJsonResponse(response);
 }
 

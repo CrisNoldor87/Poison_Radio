@@ -111,6 +111,9 @@ export function ElectricLogoVisualizer({
     img.src = logoImg;
     img.onload = () => {
       contourPoints = extractAlphaContourPoints(img, 144, 56);
+      if (reducedMotion) {
+        render(performance.now() + 100);
+      }
     };
 
     const smoothSpectrum = new Float32Array(56);

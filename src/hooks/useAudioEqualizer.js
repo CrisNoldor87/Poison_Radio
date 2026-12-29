@@ -48,14 +48,41 @@ export function useAudioEqualizer(audioRef) {
   const [activePreset, setActivePreset] = useState(initial.preset);
   const [graphReady, setGraphReady] = useState(false);
 
+  const gainsRef = useRef(gains);
+  gainsRef.current = gains;
+  const eqEnabledRef = useRef(eqEnabled);
+  eqEnabledRef.current = eqEnabled;
+
   const audioCtxRef = useRef(null);
   const filtersRef = useRef([]);
   const analyserRef = useRef(null);
-  const sourceRef = useRef(null);
+  const boundElementRef = useRef(null);
+
+  const resetAudioGraph = useCallback(() => {
+    if (audioCtxRef.current) {
+      audioCtxRef.current.close().catch(() => {});
+      audioCtxRef.current = null;
+    }
+    filtersRef.current = [];
+    analyserRef.current = null;
+    boundElementRef.current = null;
+    setGraphReady(false);
+  }, []);
+
+  const resumeIfNeeded = useCallback(() => {
+    if (audioCtxRef.current?.state === 'suspended') {
+      audioCtxRef.current.resume().catch(() => {});
+    }
+  }, []);
 
   const ensureAudioGraph = useCallback(() => {
     const audioEl = audioRef.current;
     if (!audioEl || typeof window === 'undefined') {
+      return false;
+    }
+
+    // No conectar Web Audio si el elemento actual está en modo respaldo sin crossOrigin
+    if (!audioEl.crossOrigin) {
       return false;
     }
 
@@ -64,7 +91,10 @@ export function useAudioEqualizer(audioRef) {
       return false;
     }
 
-    if (!audioCtxRef.current) {
+    if (!audioCtxRef.current || boundElementRef.current !== audioEl) {
+      if (audioCtxRef.current) {
+        audioCtxRef.current.close().catch(() => {});
+      }
       try {
         const ctx = new AudioCtx();
         const source = ctx.createMediaElementSource(audioEl);
@@ -75,7 +105,7 @@ export function useAudioEqualizer(audioRef) {
           if (band.type === 'peaking') {
             filter.Q.value = 1.15;
           }
-          filter.gain.value = eqEnabled ? gains[index] : 0;
+          filter.gain.value = eqEnabledRef.current ? gainsRef.current[index] : 0;
           return filter;
         });
 
@@ -92,7 +122,7 @@ export function useAudioEqualizer(audioRef) {
         analyser.connect(ctx.destination);
 
         audioCtxRef.current = ctx;
-        sourceRef.current = source;
+        boundElementRef.current = audioEl;
         filtersRef.current = filters;
         analyserRef.current = analyser;
         setGraphReady(true);
@@ -106,7 +136,7 @@ export function useAudioEqualizer(audioRef) {
     }
 
     return true;
-  }, [audioRef, eqEnabled, gains]);
+  }, [audioRef]);
 
   useEffect(() => {
     const filters = filtersRef.current;
@@ -168,6 +198,8 @@ export function useAudioEqualizer(audioRef) {
     graphReady,
     analyserRef,
     ensureAudioGraph,
+    resumeIfNeeded,
+    resetAudioGraph,
     setBandGain,
     applyPreset,
     resetEq,
