@@ -1233,15 +1233,6 @@ code {
   overflow-wrap: anywhere;
 }
 
-.broadcast-notice {
-  font-size: 0.84rem;
-  color: var(--text-muted);
-  padding: 0.85rem 1rem;
-  border-radius: var(--radius-md);
-  background: rgba(229, 9, 36, 0.09);
-  border: 1px solid rgba(229, 9, 36, 0.25);
-}
-
 .history-list {
   list-style: none;
   margin: 0;

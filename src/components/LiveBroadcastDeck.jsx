@@ -293,12 +293,6 @@ export function LiveBroadcastDeck({
           ) : (
             <p className="muted-copy">Preparando siguiente pista en rotación…</p>
           )}
-
-          <div className="broadcast-notice">
-            <strong>Modo Broadcasting:</strong> todos los oyentes escuchan exactamente la misma
-            señal continua en tiempo real. No es posible pausar, adelantar ni elegir pistas
-            individuales.
-          </div>
         </div>
 
         <div className="schedule-card">
