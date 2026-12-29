@@ -4,6 +4,21 @@ import { DigitalEqualizer } from './DigitalEqualizer.jsx';
 import { ElectricLogoVisualizer } from './ElectricLogoVisualizer.jsx';
 import { ReflectiveGlassCard } from './ReflectiveGlassCard.jsx';
 
+function formatSubtitleLine(item) {
+  if (!item) return '';
+  if (item.type === 'clip') {
+    return item.album || item.categoryLabel || 'Schizoid Radio Studio';
+  }
+  const parts = [];
+  if (item.artist) parts.push(item.artist);
+  if (item.album) {
+    parts.push(item.year ? `${item.album} (${item.year})` : item.album);
+  } else if (item.year) {
+    parts.push(String(item.year));
+  }
+  return parts.join(' · ') || item.genre || 'Schizoid Radio';
+}
+
 export function LiveBroadcastDeck({
   broadcastState,
   elapsedSeconds,
@@ -29,6 +44,11 @@ export function LiveBroadcastDeck({
     duration > 0 ? Math.min(100, Math.max(0, (elapsedSeconds / duration) * 100)) : 0;
 
   const isClipOnAir = current?.type === 'clip';
+  const hasVerifiedTags =
+    current &&
+    current.type === 'track' &&
+    current.metadataSource &&
+    current.metadataSource !== 'filename';
 
   if (error) {
     return (
@@ -82,30 +102,65 @@ export function LiveBroadcastDeck({
                 <span className={`type-chip ${isClipOnAir ? 'type-chip--studio' : 'type-chip--music'}`}>
                   {isClipOnAir ? `CABINA · ${current.categoryLabel}` : 'AL AIRE AHORA · SEÑAL ÚNICA'}
                 </span>
+                {current?.genre && !isClipOnAir && (
+                  <span className="tag tag--purple">{current.genre}</span>
+                )}
+                {hasVerifiedTags && (
+                  <span
+                    className="tag tag--verified"
+                    title={`Metadatos leídos directamente del archivo (${current.metadataSource})`}
+                  >
+                    {current.metadataSource}
+                  </span>
+                )}
                 {broadcastState?.broadcastSettings?.activeGenre &&
                   broadcastState.broadcastSettings.activeGenre !== 'ALL' && (
-                    <span className="tag tag--purple">
+                    <span className="tag tag--red">
                       Bloque: {broadcastState.broadcastSettings.activeGenre}
                     </span>
                   )}
               </div>
 
-              <h2 className="broadcast-title">
-                {current ? current.title : 'Esperando señal de emisión'}
-              </h2>
+              <div className="track-identity">
+                <h2 className="broadcast-title">
+                  {current ? current.title : 'Esperando señal de emisión'}
+                </h2>
+                {current && (
+                  <p className="broadcast-artist">
+                    {isClipOnAir
+                      ? current.artist || 'Schizoid Radio Studio'
+                      : current.artist || 'Artista desconocido'}
+                  </p>
+                )}
+              </div>
 
               {current ? (
-                <div className="broadcast-tags">
-                  {current.genre && <span className="tag tag--purple">{current.genre}</span>}
-                  <span className="tag tag--red">
-                    {formatAudioBadge(current.mimeType, current.name)}
-                  </span>
-                  <span className="tag">{formatBytes(current.size)}</span>
-                  {current.folder && current.folder !== current.genre && (
-                    <span className="tag tag--truncate" title={current.folder}>
-                      {current.folder}
+                <div className="track-credits" aria-label="Ficha técnica de la pista">
+                  {current.album && (
+                    <span className="credit-pill">
+                      <span className="credit-pill__k">Álbum</span>
+                      <span className="credit-pill__v">{current.album}</span>
                     </span>
                   )}
+                  {current.year && (
+                    <span className="credit-pill">
+                      <span className="credit-pill__k">Año</span>
+                      <span className="credit-pill__v">{current.year}</span>
+                    </span>
+                  )}
+                  {current.trackNumber && !isClipOnAir && (
+                    <span className="credit-pill">
+                      <span className="credit-pill__k">Pista</span>
+                      <span className="credit-pill__v">#{current.trackNumber}</span>
+                    </span>
+                  )}
+                  <span className="credit-pill credit-pill--audio">
+                    <span className="credit-pill__k">Audio</span>
+                    <span className="credit-pill__v">
+                      {current.quality ||
+                        `${current.format || formatAudioBadge(current.mimeType, current.name)} · ${formatBytes(current.size)}`}
+                    </span>
+                  </span>
                 </div>
               ) : (
                 <p className="broadcast-hint">
@@ -215,13 +270,20 @@ export function LiveBroadcastDeck({
 
           {next ? (
             <div className="up-next-box">
-              <span className={`tag ${next.type === 'clip' ? 'tag--red' : 'tag--purple'}`}>
-                {next.type === 'clip' ? next.categoryLabel : next.genre}
-              </span>
+              <div className="up-next-box__badges">
+                <span className={`tag ${next.type === 'clip' ? 'tag--red' : 'tag--purple'}`}>
+                  {next.type === 'clip' ? next.categoryLabel : next.genre}
+                </span>
+                {next.year && <span className="tag">{next.year}</span>}
+                <span className="tag">{formatDuration(next.durationSeconds)}</span>
+              </div>
               <p className="up-next-box__title">{next.title}</p>
-              <p className="up-next-box__sub">
-                {next.folder || 'Schizoid Radio'} · {formatDuration(next.durationSeconds)}
+              <p className="up-next-box__artist">
+                {next.artist || (next.type === 'clip' ? 'Schizoid Radio Studio' : 'Artista desconocido')}
               </p>
+              {next.album && (
+                <p className="up-next-box__sub">Álbum: {next.album}</p>
+              )}
             </div>
           ) : (
             <p className="muted-copy">Preparando siguiente pista en rotación…</p>
@@ -251,9 +313,7 @@ export function LiveBroadcastDeck({
                   <span className="history-row__idx">{String(idx + 1).padStart(2, '0')}</span>
                   <div className="history-row__info">
                     <span className="history-row__title">{item.title}</span>
-                    <span className="history-row__sub">
-                      {item.type === 'clip' ? item.categoryLabel : item.folder || item.genre}
-                    </span>
+                    <span className="history-row__sub">{formatSubtitleLine(item)}</span>
                   </div>
                   <span className={`tag ${item.type === 'clip' ? 'tag--red' : 'tag--purple'}`}>
                     {item.type === 'clip' ? item.categoryLabel : item.genre}

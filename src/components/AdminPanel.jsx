@@ -505,12 +505,18 @@ export function AdminPanel({
               <p className="on-air-mini__title">
                 {broadcastState?.currentItem?.title || 'Sin emisión activa'}
               </p>
+              {broadcastState?.currentItem?.artist && (
+                <p className="on-air-mini__sub">{broadcastState.currentItem.artist}</p>
+              )}
             </div>
             <div>
               <span className="on-air-mini__label">A CONTINUACIÓN</span>
               <p className="on-air-mini__title">
                 {broadcastState?.nextItem?.title || '—'}
               </p>
+              {broadcastState?.nextItem?.artist && (
+                <p className="on-air-mini__sub">{broadcastState.nextItem.artist}</p>
+              )}
             </div>
           </div>
 

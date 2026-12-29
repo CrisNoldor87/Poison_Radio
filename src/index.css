@@ -687,20 +687,88 @@ code {
   color: #ff99a8;
 }
 
+.track-identity {
+  display: flex;
+  flex-direction: column;
+  gap: 0.22rem;
+  min-width: 0;
+}
+
 .broadcast-title {
   margin: 0;
-  font-size: clamp(1.22rem, 3.2vw, 1.55rem);
-  font-weight: 800;
-  line-height: 1.25;
+  font-size: clamp(1.28rem, 3.3vw, 1.68rem);
+  font-weight: 900;
+  line-height: 1.2;
   color: #ffffff;
   overflow-wrap: anywhere;
   text-shadow: 0 2px 14px rgba(0, 0, 0, 0.65);
+}
+
+.broadcast-artist {
+  margin: 0;
+  font-size: clamp(0.96rem, 2.2vw, 1.1rem);
+  font-weight: 700;
+  color: #e6c8ff;
+  letter-spacing: 0.01em;
+  overflow-wrap: anywhere;
 }
 
 .broadcast-hint {
   margin: 0;
   font-size: 0.9rem;
   color: var(--text-muted);
+}
+
+.track-credits {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+  max-width: 100%;
+}
+
+.credit-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.38rem;
+  padding: 0.24rem 0.62rem;
+  border-radius: 8px;
+  background: rgba(8, 5, 14, 0.62);
+  border: 1px solid rgba(164, 66, 212, 0.26);
+  font-size: 0.75rem;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.credit-pill--audio {
+  border-color: rgba(229, 9, 36, 0.34);
+  background: rgba(229, 9, 36, 0.11);
+}
+
+.credit-pill__k {
+  font-size: 0.65rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.credit-pill__v {
+  font-weight: 700;
+  color: #f5effa;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tag--verified {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.66rem;
+  letter-spacing: 0.06em;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  color: #f3e8ff;
 }
 
 .broadcast-tags {
@@ -1099,16 +1167,31 @@ code {
   width: 100%;
 }
 
+.up-next-box__badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
 .up-next-box__title {
   margin: 0;
-  font-size: 1.02rem;
+  font-size: 1.04rem;
   font-weight: 800;
+  color: #ffffff;
+  overflow-wrap: anywhere;
+}
+
+.up-next-box__artist {
+  margin: 0;
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: #e4c9ff;
   overflow-wrap: anywhere;
 }
 
 .up-next-box__sub {
   margin: 0;
-  font-size: 0.82rem;
+  font-size: 0.8rem;
   color: var(--text-muted);
   overflow-wrap: anywhere;
 }
@@ -1359,6 +1442,15 @@ code {
   margin: 0.2rem 0 0;
   font-size: 0.86rem;
   font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.on-air-mini__sub {
+  margin: 0.1rem 0 0;
+  font-size: 0.76rem;
+  color: #d9bcf5;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
